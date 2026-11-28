@@ -52,7 +52,7 @@ public:
     static String voiceParamId(int voice, const char* base);
     static const char* voiceNames[];
     static const char* paramBaseAt(int p);
-    static int paramCount() { return 35; }
+    static int paramCount() { return 37; }
 
     AudioProcessorValueTreeState apvts;
     static AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
@@ -65,6 +65,8 @@ private:
     {
         float o1phase = 0.0f, o2phase = 0.0f;
         float mphase = 0.0f;
+        float mb1 = 0.0f, mb2 = 0.0f, mb3 = 0.0f;
+        float nzLp = 0.0f;
         float ampEnv = 0.0f, filtEnv = 0.0f, pitchEnv = 0.0f;
         float nzEnv = 0.0f;
         float rndMul = 1.0f;
@@ -105,7 +107,7 @@ private:
     Random random;
     int learnTarget = -1;
 
-    static const int P_COUNT = 35;
+    static const int P_COUNT = 37;
     std::atomic<float>* params[16][P_COUNT];
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(LPDrumMachineAudioProcessor)

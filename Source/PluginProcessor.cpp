@@ -16,14 +16,14 @@ const char* LPDrumMachineAudioProcessor::voiceNames[] = {
     "SHKR", "CONGA", "WBLK", "SUB"
 };
 
-static const char* bases[35] = {
+static const char* bases[37] = {
     "vol", "o1w", "o1p", "o1l", "o2w", "o2p", "o2l", "nz", "ft",
     "fc", "res", "fenv", "fdec", "atk", "dec", "penv", "pdec",
     "lfor", "lfos", "lfod", "lfot",
     "fxd", "fxb", "fxm",
     "smpl", "smpr", "smprv", "smpoff", "smploop",
     "pan", "chk", "clk",
-    "met", "nzd", "rnp"
+    "met", "nzd", "rnp", "ncl", "mbr"
 };
 
 const char* LPDrumMachineAudioProcessor::paramBaseAt(int p)
@@ -39,7 +39,7 @@ enum PIdx
     P_FXD, P_FXB, P_FXM,
     P_SMPL, P_SMPR, P_SMPRV, P_SMPOFF, P_SMPLOOP,
     P_PAN, P_CHK, P_CLK,
-    P_MET, P_NZD, P_RNP
+    P_MET, P_NZD, P_RNP, P_NCL, P_MBR
 };
 
 struct VDef {
@@ -195,6 +195,8 @@ AudioProcessorValueTreeState::ParameterLayout LPDrumMachineAudioProcessor::creat
         add(voiceParamId(v, "met"), n + "Metal", 0.0f, 1.0f, 0.0f);
         addSkew(voiceParamId(v, "nzd"), n + "Noise Decay", 0.1f, 4.0f, 1.0f, 0.5f);
         add(voiceParamId(v, "rnp"), n + "Rnd Pitch", 0.0f, 2.0f, 0.0f);
+        add(voiceParamId(v, "ncl"), n + "Noise Color", 0.0f, 1.0f, 0.0f);
+        add(voiceParamId(v, "mbr"), n + "Membrane", 0.0f, 1.0f, 0.0f);
     }
 
     return { params.begin(), params.end() };
@@ -301,6 +303,8 @@ void LPDrumMachineAudioProcessor::triggerDrum(int index, float velocity)
     v.o1phase = 0.0f;
     v.o2phase = 0.0f;
     v.mphase = 0.0f;
+    v.mb1 = v.mb2 = v.mb3 = 0.0f;
+    v.nzLp = 0.0f;
     v.fx1 = v.fx2 = v.fy1 = v.fy2 = 0.0f;
     v.heldSample = 0.0f;
     v.decimCount = 0;
@@ -337,7 +341,8 @@ void LPDrumMachineAudioProcessor::resetVoice(int index)
         { "fxd", 1.0f },  { "fxb", 16.0f }, { "fxm", 1.0f },
         { "smpl", 0.0f }, { "smpr", 1.0f }, { "smpoff", 0.0f },
         { "pan", 0.0f },  { "clk", d.clk },
-        { "met", 0.0f },  { "nzd", 1.0f }, { "rnp", 0.0f }
+        { "met", 0.0f },  { "nzd", 1.0f }, { "rnp", 0.0f },
+        { "ncl", 0.0f },  { "mbr", 0.0f }
     };
 
     for (const auto& p : vals)
@@ -371,9 +376,11 @@ const char* LPDrumMachineAudioProcessor::factoryPresetNames[] = {
     "Dark Ambient", "Cinema Hits", "Garage Rock", "Disco 70s",
     "Reggae One Drop", "EDM Festival", "Synth Pop 80s", "World Percussion",
     "Arena Rock Live", "Vintage 70s Rock", "Hard Rock Stage", "Grunge Room",
-    "Blues Club", "Motown Soul", "Bossa Lounge", "Stoner Desert"
+    "Blues Club", "Motown Soul", "Bossa Lounge", "Stoner Desert",
+    "Horror Tension", "Haunted Attic", "Slasher Chase", "Witch Ritual",
+    "Abandoned Factory", "Ghost Creaks", "Jump Scare", "Dementia Parade"
 };
-const int LPDrumMachineAudioProcessor::factoryPresetCount = 37;
+const int LPDrumMachineAudioProcessor::factoryPresetCount = 45;
 
 struct Ov { int voice; const char* base; float value; };
 
@@ -451,9 +458,9 @@ static const Ov metalOv[] = {
     { 2, "dec", 0.03f }, { 2, "vol", 0.55f }, { 2, "met", 0.45f },
     { 2, "o2p", 275.0f }, { 2, "ft", 1.0f }, { 2, "fc", 8500.0f },
     { 3, "dec", 0.20f }, { 3, "met", 0.5f }, { 3, "o2p", 275.0f }, { 3, "ft", 1.0f },
-    { 4, "o1p", 90.0f }, { 4, "dec", 0.30f }, { 4, "clk", 0.2f }, { 4, "fc", 6000.0f },
-    { 5, "o1p", 130.0f },{ 5, "dec", 0.26f }, { 5, "clk", 0.2f },
-    { 6, "o1p", 170.0f },{ 6, "dec", 0.22f }, { 6, "clk", 0.2f },
+    { 4, "o1p", 90.0f }, { 4, "dec", 0.30f }, { 4, "clk", 0.2f }, { 4, "fc", 6000.0f }, { 4, "mbr", 0.12f },
+    { 5, "o1p", 130.0f },{ 5, "dec", 0.26f }, { 5, "clk", 0.2f }, { 5, "mbr", 0.12f },
+    { 6, "o1p", 170.0f },{ 6, "dec", 0.22f }, { 6, "clk", 0.2f }, { 6, "mbr", 0.12f },
     { 7, "dec", 1.10f }, { 7, "met", 0.7f }, { 7, "nz", 0.8f }, { 7, "fc", 5200.0f },
     { -1, "rev_mix", 0.12f }, { -1, "comp_amt", 0.6f }, { -1, "dly_mix", 0.0f }
 };
@@ -461,10 +468,12 @@ static const Ov metalOv[] = {
 // ---- Акустические и жанровые киты ----
 static const Ov acRockOv[] = {
     { 0, "clk", 0.4f }, { 0, "dec", 0.28f }, { 0, "o1p", 55.0f }, { 0, "penv", 110.0f }, { 0, "rnp", 0.25f },
-    { 1, "clk", 0.35f }, { 1, "nz", 0.9f }, { 1, "dec", 0.16f }, { 1, "nzd", 2.2f }, { 1, "rnp", 0.3f },
+    { 1, "clk", 0.35f }, { 1, "nz", 0.9f }, { 1, "dec", 0.16f }, { 1, "nzd", 2.2f }, { 1, "rnp", 0.3f }, { 1, "ncl", 0.15f }, { 1, "mbr", 0.15f },
     { 2, "dec", 0.04f }, { 2, "met", 0.35f }, { 2, "o2p", 260.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7500.0f }, { 2, "rnp", 0.2f },
     { 3, "dec", 0.30f }, { 3, "met", 0.45f }, { 3, "o2p", 260.0f }, { 3, "ft", 1.0f }, { 3, "fc", 7000.0f },
-    { 4, "dec", 0.35f }, { 4, "rnp", 0.2f }, { 5, "dec", 0.32f }, { 5, "rnp", 0.2f }, { 6, "dec", 0.28f }, { 6, "rnp", 0.2f },
+    { 4, "o1p", 88.0f }, { 4, "dec", 0.35f }, { 4, "rnp", 0.2f }, { 4, "mbr", 0.35f },
+    { 5, "o1p", 128.0f }, { 5, "dec", 0.32f }, { 5, "rnp", 0.2f }, { 5, "mbr", 0.35f },
+    { 6, "o1p", 168.0f }, { 6, "dec", 0.28f }, { 6, "rnp", 0.2f }, { 6, "mbr", 0.35f },
     { 7, "dec", 1.40f }, { 7, "met", 0.7f }, { 7, "nz", 0.8f }, { 7, "o2p", 280.0f }, { 7, "fc", 4800.0f }, { 7, "rnp", 0.25f },
     { 8, "dec", 0.70f }, { 8, "met", 0.8f }, { 8, "nz", 0.5f }, { 8, "o2p", 320.0f }, { 8, "fc", 5500.0f },
     { -1, "rev_mix", 0.22f }, { -1, "comp_amt", 0.5f }
@@ -472,7 +481,7 @@ static const Ov acRockOv[] = {
 
 static const Ov jazzOv[] = {
     { 0, "o1p", 60.0f }, { 0, "dec", 0.22f }, { 0, "clk", 0.15f }, { 0, "vol", 0.7f }, { 0, "rnp", 0.35f },
-    { 1, "nz", 0.7f }, { 1, "o1l", 0.15f }, { 1, "dec", 0.14f }, { 1, "fc", 7000.0f }, { 1, "nzd", 2.5f }, { 1, "rnp", 0.4f },
+    { 1, "nz", 0.7f }, { 1, "o1l", 0.15f }, { 1, "dec", 0.14f }, { 1, "fc", 7000.0f }, { 1, "nzd", 2.5f }, { 1, "rnp", 0.4f }, { 1, "ncl", 0.35f }, { 1, "mbr", 0.1f },
     { 2, "vol", 0.4f }, { 2, "dec", 0.05f }, { 2, "met", 0.3f }, { 2, "o2p", 250.0f }, { 2, "ft", 1.0f }, { 2, "rnp", 0.3f },
     { 3, "dec", 0.45f }, { 3, "met", 0.4f }, { 3, "o2p", 250.0f }, { 3, "ft", 1.0f },
     { 4, "vol", 0.6f }, { 5, "vol", 0.6f }, { 6, "vol", 0.6f },
@@ -484,9 +493,10 @@ static const Ov jazzOv[] = {
 static const Ov funkOv[] = {
     { 0, "clk", 0.45f }, { 0, "dec", 0.20f }, { 0, "rnp", 0.2f },
     { 1, "clk", 0.4f }, { 1, "dec", 0.12f }, { 1, "nz", 0.95f }, { 1, "nzd", 1.8f }, { 1, "rnp", 0.35f },
+    { 1, "o2w", 1.0f }, { 1, "o2p", 330.0f }, { 1, "o2l", 0.2f }, { 1, "ncl", 0.1f },
     { 2, "dec", 0.03f }, { 2, "met", 0.4f }, { 2, "o2p", 270.0f }, { 2, "ft", 1.0f }, { 2, "fc", 8000.0f }, { 2, "rnp", 0.25f },
     { 3, "dec", 0.18f }, { 3, "met", 0.45f }, { 3, "o2p", 270.0f }, { 3, "ft", 1.0f },
-    { 4, "dec", 0.25f }, { 5, "dec", 0.22f }, { 6, "dec", 0.20f },
+    { 4, "dec", 0.25f }, { 4, "mbr", 0.25f }, { 5, "dec", 0.22f }, { 5, "mbr", 0.25f }, { 6, "dec", 0.20f }, { 6, "mbr", 0.25f },
     { 10, "vol", 0.7f }, { 10, "rnp", 0.3f }, { 12, "vol", 0.5f }, { 13, "vol", 0.8f },
     { -1, "rev_mix", 0.1f }, { -1, "comp_amt", 0.55f }
 };
@@ -494,6 +504,7 @@ static const Ov funkOv[] = {
 static const Ov popOv[] = {
     { 0, "clk", 0.35f }, { 0, "dec", 0.25f }, { 0, "rnp", 0.2f },
     { 1, "clk", 0.3f }, { 1, "dec", 0.14f }, { 1, "nzd", 2.0f }, { 1, "rnp", 0.25f },
+    { 1, "o2w", 1.0f }, { 1, "o2p", 350.0f }, { 1, "o2l", 0.15f }, { 1, "mbr", 0.1f },
     { 2, "dec", 0.04f }, { 2, "met", 0.35f }, { 2, "o2p", 265.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7800.0f },
     { 3, "dec", 0.28f }, { 3, "met", 0.45f }, { 3, "o2p", 265.0f }, { 3, "ft", 1.0f },
     { 7, "dec", 1.20f }, { 7, "met", 0.65f }, { 7, "nz", 0.75f }, { 7, "fc", 5000.0f },
@@ -503,7 +514,7 @@ static const Ov popOv[] = {
 
 static const Ov countryOv[] = {
     { 0, "clk", 0.4f }, { 0, "dec", 0.24f }, { 0, "rnp", 0.2f },
-    { 1, "clk", 0.35f }, { 1, "o1p", 220.0f }, { 1, "dec", 0.13f }, { 1, "nzd", 2.4f }, { 1, "rnp", 0.3f },
+    { 1, "clk", 0.35f }, { 1, "o1p", 220.0f }, { 1, "dec", 0.13f }, { 1, "nzd", 2.4f }, { 1, "rnp", 0.3f }, { 1, "ncl", 0.2f }, { 1, "mbr", 0.2f },
     { 2, "dec", 0.04f }, { 2, "met", 0.3f }, { 2, "o2p", 255.0f }, { 2, "ft", 1.0f },
     { 3, "dec", 0.25f }, { 3, "met", 0.4f }, { 3, "o2p", 255.0f }, { 3, "ft", 1.0f },
     { 8, "dec", 0.70f }, { 8, "met", 0.8f }, { 8, "nz", 0.5f }, { 8, "fc", 5500.0f },
@@ -600,10 +611,10 @@ static const Ov cinemaOv[] = {
 
 static const Ov garageOv[] = {
     { 0, "clk", 0.35f }, { 0, "dec", 0.26f }, { 0, "rnp", 0.3f },
-    { 1, "clk", 0.3f }, { 1, "dec", 0.15f }, { 1, "nzd", 1.7f }, { 1, "rnp", 0.35f },
+    { 1, "clk", 0.3f }, { 1, "dec", 0.15f }, { 1, "nzd", 1.7f }, { 1, "rnp", 0.35f }, { 1, "ncl", 0.45f }, { 1, "mbr", 0.2f },
     { 2, "dec", 0.045f }, { 2, "met", 0.3f }, { 2, "o2p", 255.0f }, { 2, "ft", 1.0f },
     { 3, "dec", 0.30f }, { 3, "met", 0.4f }, { 3, "o2p", 255.0f }, { 3, "ft", 1.0f },
-    { 4, "dec", 0.32f }, { 5, "dec", 0.30f }, { 6, "dec", 0.26f },
+    { 4, "dec", 0.32f }, { 4, "mbr", 0.4f }, { 5, "dec", 0.30f }, { 5, "mbr", 0.4f }, { 6, "dec", 0.26f }, { 6, "mbr", 0.4f },
     { 7, "dec", 1.30f }, { 7, "met", 0.6f }, { 7, "nz", 0.8f }, { 7, "fc", 4600.0f },
     { -1, "rev_mix", 0.2f }, { -1, "comp_amt", 0.45f }
 };
@@ -656,9 +667,12 @@ static const Ov worldOv[] = {
 static const Ov arenaRockOv[] = {
     { 0, "o1p", 52.0f }, { 0, "dec", 0.32f }, { 0, "penv", 120.0f }, { 0, "clk", 0.4f }, { 0, "rnp", 0.25f },
     { 1, "o1p", 190.0f }, { 1, "o1l", 0.5f }, { 1, "nz", 0.95f }, { 1, "dec", 0.20f }, { 1, "nzd", 2.6f }, { 1, "clk", 0.4f }, { 1, "rnp", 0.3f },
+    { 1, "ncl", 0.1f }, { 1, "mbr", 0.2f }, { 1, "o2w", 1.0f }, { 1, "o2p", 320.0f }, { 1, "o2l", 0.2f },
     { 2, "dec", 0.045f }, { 2, "met", 0.4f }, { 2, "o2p", 265.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7800.0f }, { 2, "rnp", 0.2f },
     { 3, "dec", 0.40f }, { 3, "met", 0.5f }, { 3, "o2p", 265.0f }, { 3, "ft", 1.0f }, { 3, "fc", 7000.0f },
-    { 4, "dec", 0.40f }, { 4, "rnp", 0.2f }, { 5, "dec", 0.36f }, { 5, "rnp", 0.2f }, { 6, "dec", 0.32f }, { 6, "rnp", 0.2f },
+    { 4, "o1p", 85.0f }, { 4, "dec", 0.45f }, { 4, "rnp", 0.2f }, { 4, "mbr", 0.5f },
+    { 5, "o1p", 125.0f }, { 5, "dec", 0.40f }, { 5, "rnp", 0.2f }, { 5, "mbr", 0.5f },
+    { 6, "o1p", 165.0f }, { 6, "dec", 0.36f }, { 6, "rnp", 0.2f }, { 6, "mbr", 0.5f },
     { 7, "dec", 1.60f }, { 7, "met", 0.75f }, { 7, "nz", 0.8f }, { 7, "o2p", 290.0f }, { 7, "fc", 4500.0f }, { 7, "rnp", 0.25f },
     { 8, "dec", 0.85f }, { 8, "met", 0.85f }, { 8, "nz", 0.5f }, { 8, "o2p", 330.0f }, { 8, "fc", 5200.0f },
     { -1, "rev_mix", 0.30f }, { -1, "rev_size", 0.75f }, { -1, "comp_amt", 0.55f }
@@ -667,11 +681,12 @@ static const Ov arenaRockOv[] = {
 static const Ov vintage70Ov[] = {
     { 0, "o1p", 55.0f }, { 0, "dec", 0.30f }, { 0, "penv", 100.0f }, { 0, "clk", 0.3f }, { 0, "fc", 3000.0f }, { 0, "rnp", 0.25f },
     { 1, "o1p", 170.0f }, { 1, "nz", 0.75f }, { 1, "dec", 0.11f }, { 1, "nzd", 0.8f }, { 1, "fc", 5000.0f }, { 1, "rnp", 0.35f },
+    { 1, "ncl", 0.6f }, { 1, "o2w", 1.0f }, { 1, "o2p", 300.0f }, { 1, "o2l", 0.25f },
     { 2, "dec", 0.05f }, { 2, "met", 0.3f }, { 2, "o2p", 240.0f }, { 2, "ft", 1.0f }, { 2, "fc", 6500.0f },
     { 3, "dec", 0.30f }, { 3, "met", 0.35f }, { 3, "o2p", 240.0f }, { 3, "ft", 1.0f }, { 3, "fc", 6000.0f },
-    { 4, "o1p", 80.0f }, { 4, "dec", 0.45f }, { 4, "rnp", 0.2f },
-    { 5, "o1p", 115.0f }, { 5, "dec", 0.40f }, { 5, "rnp", 0.2f },
-    { 6, "o1p", 150.0f }, { 6, "dec", 0.35f }, { 6, "rnp", 0.2f },
+    { 4, "o1p", 78.0f }, { 4, "dec", 0.45f }, { 4, "rnp", 0.2f }, { 4, "mbr", 0.35f }, { 4, "fc", 2500.0f },
+    { 5, "o1p", 112.0f }, { 5, "dec", 0.40f }, { 5, "rnp", 0.2f }, { 5, "mbr", 0.35f }, { 5, "fc", 2500.0f },
+    { 6, "o1p", 148.0f }, { 6, "dec", 0.35f }, { 6, "rnp", 0.2f }, { 6, "mbr", 0.35f }, { 6, "fc", 2500.0f },
     { 7, "dec", 1.20f }, { 7, "met", 0.6f }, { 7, "nz", 0.75f }, { 7, "fc", 4200.0f },
     { 8, "dec", 0.80f }, { 8, "met", 0.75f }, { 8, "nz", 0.5f }, { 8, "o2p", 310.0f }, { 8, "fc", 5000.0f },
     { -1, "rev_mix", 0.08f }, { -1, "comp_amt", 0.45f }
@@ -679,10 +694,12 @@ static const Ov vintage70Ov[] = {
 
 static const Ov hardRockStageOv[] = {
     { 0, "o1p", 58.0f }, { 0, "dec", 0.22f }, { 0, "penv", 90.0f }, { 0, "clk", 0.55f }, { 0, "fc", 9000.0f }, { 0, "rnp", 0.2f },
-    { 1, "o1p", 200.0f }, { 1, "o1l", 0.45f }, { 1, "nz", 0.9f }, { 1, "dec", 0.15f }, { 1, "nzd", 2.0f }, { 1, "clk", 0.45f }, { 1, "fc", 9500.0f }, { 1, "rnp", 0.3f },
+    { 1, "o1p", 200.0f }, { 1, "o1l", 0.45f }, { 1, "nz", 0.9f }, { 1, "dec", 0.15f }, { 1, "nzd", 2.0f }, { 1, "clk", 0.45f }, { 1, "fc", 9500.0f }, { 1, "rnp", 0.3f }, { 1, "mbr", 0.15f },
     { 2, "dec", 0.035f }, { 2, "met", 0.45f }, { 2, "o2p", 280.0f }, { 2, "ft", 1.0f }, { 2, "fc", 8500.0f },
     { 3, "dec", 0.25f }, { 3, "met", 0.5f }, { 3, "o2p", 280.0f }, { 3, "ft", 1.0f }, { 3, "fc", 8000.0f },
-    { 4, "dec", 0.32f }, { 4, "clk", 0.2f }, { 5, "dec", 0.28f }, { 5, "clk", 0.2f }, { 6, "dec", 0.24f }, { 6, "clk", 0.2f },
+    { 4, "o1p", 95.0f }, { 4, "dec", 0.32f }, { 4, "clk", 0.2f }, { 4, "mbr", 0.3f },
+    { 5, "o1p", 135.0f }, { 5, "dec", 0.28f }, { 5, "clk", 0.2f }, { 5, "mbr", 0.3f },
+    { 6, "o1p", 175.0f }, { 6, "dec", 0.24f }, { 6, "clk", 0.2f }, { 6, "mbr", 0.3f },
     { 7, "dec", 1.30f }, { 7, "met", 0.8f }, { 7, "nz", 0.7f }, { 7, "o2p", 300.0f }, { 7, "fc", 5500.0f },
     { 8, "dec", 0.70f }, { 8, "met", 0.85f }, { 8, "nz", 0.45f }, { 8, "o2p", 340.0f }, { 8, "fc", 6000.0f },
     { -1, "rev_mix", 0.15f }, { -1, "comp_amt", 0.6f }
@@ -690,10 +707,12 @@ static const Ov hardRockStageOv[] = {
 
 static const Ov grungeRoomOv[] = {
     { 0, "o1p", 56.0f }, { 0, "dec", 0.30f }, { 0, "penv", 110.0f }, { 0, "clk", 0.35f }, { 0, "rnp", 0.3f },
-    { 1, "o1p", 180.0f }, { 1, "nz", 0.85f }, { 1, "dec", 0.20f }, { 1, "nzd", 1.6f }, { 1, "clk", 0.3f }, { 1, "fc", 7000.0f }, { 1, "rnp", 0.4f },
+    { 1, "o1p", 180.0f }, { 1, "nz", 0.85f }, { 1, "dec", 0.20f }, { 1, "nzd", 1.6f }, { 1, "clk", 0.3f }, { 1, "fc", 7000.0f }, { 1, "rnp", 0.4f }, { 1, "ncl", 0.5f }, { 1, "mbr", 0.2f },
     { 2, "dec", 0.05f }, { 2, "met", 0.35f }, { 2, "o2p", 250.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7000.0f }, { 2, "rnp", 0.25f },
     { 3, "dec", 0.32f }, { 3, "met", 0.45f }, { 3, "o2p", 250.0f }, { 3, "ft", 1.0f },
-    { 4, "dec", 0.38f }, { 4, "rnp", 0.25f }, { 5, "dec", 0.34f }, { 5, "rnp", 0.25f }, { 6, "dec", 0.30f }, { 6, "rnp", 0.25f },
+    { 4, "dec", 0.38f }, { 4, "rnp", 0.25f }, { 4, "mbr", 0.4f },
+    { 5, "dec", 0.34f }, { 5, "rnp", 0.25f }, { 5, "mbr", 0.4f },
+    { 6, "dec", 0.30f }, { 6, "rnp", 0.25f }, { 6, "mbr", 0.4f },
     { 7, "dec", 1.50f }, { 7, "met", 0.65f }, { 7, "nz", 0.85f }, { 7, "fc", 4300.0f }, { 7, "rnp", 0.3f },
     { 8, "dec", 0.75f }, { 8, "met", 0.8f }, { 8, "nz", 0.55f }, { 8, "fc", 5000.0f },
     { -1, "rev_mix", 0.20f }, { -1, "rev_size", 0.5f }, { -1, "comp_amt", 0.5f }
@@ -701,7 +720,7 @@ static const Ov grungeRoomOv[] = {
 
 static const Ov bluesClubOv[] = {
     { 0, "o1p", 58.0f }, { 0, "dec", 0.24f }, { 0, "clk", 0.25f }, { 0, "vol", 0.75f }, { 0, "rnp", 0.3f },
-    { 1, "o1p", 190.0f }, { 1, "nz", 0.7f }, { 1, "o1l", 0.3f }, { 1, "dec", 0.15f }, { 1, "nzd", 2.2f }, { 1, "rnp", 0.4f },
+    { 1, "o1p", 190.0f }, { 1, "nz", 0.7f }, { 1, "o1l", 0.3f }, { 1, "dec", 0.15f }, { 1, "nzd", 2.2f }, { 1, "rnp", 0.4f }, { 1, "ncl", 0.4f }, { 1, "mbr", 0.15f },
     { 2, "vol", 0.45f }, { 2, "dec", 0.04f }, { 2, "met", 0.3f }, { 2, "o2p", 245.0f }, { 2, "ft", 1.0f }, { 2, "rnp", 0.3f },
     { 3, "vol", 0.45f }, { 3, "dec", 0.35f }, { 3, "met", 0.4f }, { 3, "o2p", 245.0f }, { 3, "ft", 1.0f },
     { 4, "vol", 0.65f }, { 5, "vol", 0.65f }, { 6, "vol", 0.65f },
@@ -713,6 +732,7 @@ static const Ov bluesClubOv[] = {
 static const Ov motownOv[] = {
     { 0, "o1p", 55.0f }, { 0, "dec", 0.30f }, { 0, "penv", 100.0f }, { 0, "clk", 0.2f }, { 0, "rnp", 0.25f },
     { 1, "o1p", 185.0f }, { 1, "nz", 0.85f }, { 1, "dec", 0.16f }, { 1, "nzd", 1.8f }, { 1, "clk", 0.35f }, { 1, "rnp", 0.3f },
+    { 1, "ncl", 0.25f }, { 1, "o2w", 1.0f }, { 1, "o2p", 340.0f }, { 1, "o2l", 0.2f },
     { 2, "dec", 0.04f }, { 2, "met", 0.35f }, { 2, "o2p", 260.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7500.0f },
     { 3, "dec", 0.30f }, { 3, "met", 0.4f }, { 3, "o2p", 260.0f }, { 3, "ft", 1.0f },
     { 10, "vol", 0.8f }, { 10, "clk", 0.35f }, { 10, "rnp", 0.3f },
@@ -723,7 +743,7 @@ static const Ov motownOv[] = {
 
 static const Ov bossaOv[] = {
     { 0, "o1p", 60.0f }, { 0, "dec", 0.20f }, { 0, "clk", 0.15f }, { 0, "vol", 0.6f }, { 0, "rnp", 0.3f },
-    { 1, "o1p", 200.0f }, { 1, "nz", 0.5f }, { 1, "o1l", 0.2f }, { 1, "dec", 0.12f }, { 1, "nzd", 1.5f }, { 1, "vol", 0.6f }, { 1, "rnp", 0.4f },
+    { 1, "o1p", 200.0f }, { 1, "nz", 0.5f }, { 1, "o1l", 0.2f }, { 1, "dec", 0.12f }, { 1, "nzd", 1.5f }, { 1, "vol", 0.6f }, { 1, "rnp", 0.4f }, { 1, "ncl", 0.5f },
     { 2, "vol", 0.4f }, { 2, "dec", 0.05f }, { 2, "met", 0.3f }, { 2, "o2p", 250.0f }, { 2, "ft", 1.0f }, { 2, "rnp", 0.3f },
     { 10, "vol", 0.85f }, { 10, "o1p", 450.0f }, { 10, "dec", 0.05f }, { 10, "clk", 0.3f }, { 10, "rnp", 0.35f },
     { 13, "vol", 0.7f }, { 13, "dec", 0.20f }, { 13, "rnp", 0.3f },
@@ -733,13 +753,103 @@ static const Ov bossaOv[] = {
 
 static const Ov stonerOv[] = {
     { 0, "o1p", 50.0f }, { 0, "dec", 0.36f }, { 0, "penv", 130.0f }, { 0, "clk", 0.3f }, { 0, "fxd", 1.4f }, { 0, "rnp", 0.25f },
-    { 1, "o1p", 165.0f }, { 1, "nz", 0.9f }, { 1, "dec", 0.22f }, { 1, "nzd", 1.4f }, { 1, "fc", 6000.0f }, { 1, "fxd", 1.3f }, { 1, "rnp", 0.35f },
+    { 1, "o1p", 165.0f }, { 1, "nz", 0.9f }, { 1, "dec", 0.22f }, { 1, "nzd", 1.4f }, { 1, "fc", 6000.0f }, { 1, "fxd", 1.3f }, { 1, "rnp", 0.35f }, { 1, "ncl", 0.55f }, { 1, "mbr", 0.25f },
     { 2, "dec", 0.05f }, { 2, "met", 0.35f }, { 2, "o2p", 245.0f }, { 2, "ft", 1.0f }, { 2, "fc", 7000.0f },
     { 3, "dec", 0.35f }, { 3, "met", 0.45f }, { 3, "o2p", 245.0f }, { 3, "ft", 1.0f },
-    { 4, "dec", 0.42f }, { 4, "rnp", 0.2f }, { 5, "dec", 0.38f }, { 5, "rnp", 0.2f }, { 6, "dec", 0.34f }, { 6, "rnp", 0.2f },
+    { 4, "o1p", 75.0f }, { 4, "dec", 0.42f }, { 4, "rnp", 0.2f }, { 4, "mbr", 0.55f },
+    { 5, "o1p", 108.0f }, { 5, "dec", 0.38f }, { 5, "rnp", 0.2f }, { 5, "mbr", 0.55f },
+    { 6, "o1p", 142.0f }, { 6, "dec", 0.34f }, { 6, "rnp", 0.2f }, { 6, "mbr", 0.55f },
     { 7, "dec", 1.80f }, { 7, "met", 0.7f }, { 7, "nz", 0.8f }, { 7, "fc", 4200.0f },
     { 8, "dec", 0.90f }, { 8, "met", 0.8f }, { 8, "nz", 0.5f }, { 8, "fc", 5000.0f },
     { -1, "rev_mix", 0.18f }, { -1, "rev_size", 0.55f }, { -1, "comp_amt", 0.5f }
+};
+
+// ---- Хоррор ----
+static const Ov horrorTensionOv[] = {
+    { 15, "vol", 1.0f }, { 15, "o1p", 25.0f }, { 15, "dec", 1.20f }, { 15, "penv", 50.0f },
+    { 0, "o1p", 35.0f }, { 0, "dec", 0.90f }, { 0, "fc", 800.0f }, { 0, "vol", 0.8f },
+    { 12, "vol", 0.7f }, { 12, "nz", 1.0f }, { 12, "ncl", 0.9f }, { 12, "dec", 2.0f }, { 12, "atk", 0.05f },
+    { 8, "met", 0.7f }, { 8, "nz", 0.6f }, { 8, "o2p", 180.0f }, { 8, "dec", 2.5f },
+    { 8, "lfot", 2.0f }, { 8, "lfor", 0.3f }, { 8, "lfod", 0.4f }, { 8, "fc", 3000.0f },
+    { 1, "nz", 0.9f }, { 1, "ncl", 0.85f }, { 1, "dec", 0.5f }, { 1, "nzd", 3.0f }, { 1, "o1l", 0.1f }, { 1, "vol", 0.6f },
+    { -1, "rev_mix", 0.5f }, { -1, "rev_size", 0.9f }, { -1, "comp_amt", 0.5f }
+};
+
+static const Ov hauntedAtticOv[] = {
+    { 0, "o1p", 45.0f }, { 0, "dec", 0.6f }, { 0, "fc", 1200.0f }, { 0, "rnp", 0.5f },
+    { 1, "nz", 0.9f }, { 1, "ncl", 0.8f }, { 1, "dec", 0.3f }, { 1, "nzd", 2.0f }, { 1, "o1l", 0.2f }, { 1, "fc", 3500.0f }, { 1, "rnp", 0.8f },
+    { 2, "nz", 0.8f }, { 2, "ncl", 0.7f }, { 2, "dec", 0.08f }, { 2, "vol", 0.4f },
+    { 4, "o1p", 70.0f }, { 4, "dec", 0.7f }, { 4, "mbr", 0.5f }, { 4, "fc", 1800.0f }, { 4, "rnp", 1.6f },
+    { 5, "o1p", 100.0f }, { 5, "dec", 0.6f }, { 5, "mbr", 0.5f }, { 5, "fc", 1800.0f }, { 5, "rnp", 1.6f },
+    { 6, "o1p", 135.0f }, { 6, "dec", 0.5f }, { 6, "mbr", 0.5f }, { 6, "fc", 1800.0f }, { 6, "rnp", 1.6f },
+    { 7, "dec", 2.0f }, { 7, "met", 0.6f }, { 7, "nz", 0.9f }, { 7, "ncl", 0.6f }, { 7, "fc", 2500.0f },
+    { -1, "rev_mix", 0.4f }, { -1, "rev_size", 0.8f }, { -1, "comp_amt", 0.4f }
+};
+
+static const Ov slasherOv[] = {
+    { 0, "o1p", 55.0f }, { 0, "dec", 0.16f }, { 0, "penv", 140.0f }, { 0, "clk", 0.6f }, { 0, "fxd", 2.2f },
+    { 1, "o1p", 210.0f }, { 1, "nz", 1.0f }, { 1, "dec", 0.12f }, { 1, "nzd", 0.4f }, { 1, "clk", 0.6f }, { 1, "fxd", 1.8f }, { 1, "fc", 10000.0f },
+    { 2, "dec", 0.025f }, { 2, "met", 0.5f }, { 2, "o2p", 290.0f }, { 2, "ft", 1.0f }, { 2, "fc", 9000.0f },
+    { 9, "dec", 0.2f }, { 9, "res", 3.0f }, { 9, "fxd", 1.8f },
+    { 7, "dec", 0.9f }, { 7, "met", 0.8f }, { 7, "fc", 6000.0f },
+    { -1, "rev_mix", 0.1f }, { -1, "comp_amt", 0.8f }, { -1, "dly_mix", 0.12f }, { -1, "dly_time", 0.16f }
+};
+
+static const Ov witchRitualOv[] = {
+    { 0, "o1p", 48.0f }, { 0, "dec", 0.4f }, { 0, "penv", 90.0f }, { 0, "rnp", 0.4f },
+    { 4, "o1p", 65.0f }, { 4, "dec", 0.55f }, { 4, "mbr", 0.6f }, { 4, "rnp", 0.5f },
+    { 5, "o1p", 95.0f }, { 5, "dec", 0.5f }, { 5, "mbr", 0.6f }, { 5, "rnp", 0.5f },
+    { 6, "o1p", 130.0f }, { 6, "dec", 0.45f }, { 6, "mbr", 0.6f }, { 6, "rnp", 0.5f },
+    { 13, "vol", 0.8f }, { 13, "o1p", 180.0f }, { 13, "dec", 0.3f }, { 13, "fc", 2000.0f }, { 13, "rnp", 0.6f },
+    { 12, "vol", 0.6f }, { 12, "ncl", 0.6f }, { 12, "dec", 0.08f },
+    { 10, "vol", 0.6f }, { 10, "o1p", 300.0f }, { 10, "dec", 0.07f }, { 10, "rnp", 0.5f },
+    { 8, "met", 0.6f }, { 8, "nz", 0.7f }, { 8, "ncl", 0.5f }, { 8, "dec", 1.2f }, { 8, "fc", 4000.0f },
+    { -1, "rev_mix", 0.35f }, { -1, "rev_size", 0.7f }, { -1, "comp_amt", 0.45f }
+};
+
+static const Ov factoryOv[] = {
+    { 0, "o1p", 50.0f }, { 0, "dec", 0.2f }, { 0, "clk", 0.5f }, { 0, "fxd", 2.0f }, { 0, "fxb", 12.0f },
+    { 11, "vol", 0.8f }, { 11, "o1w", 3.0f }, { 11, "o1p", 340.0f }, { 11, "o2w", 3.0f }, { 11, "o2p", 411.0f },
+    { 11, "o2l", 0.5f }, { 11, "dec", 0.8f }, { 11, "res", 2.0f },
+    { 14, "vol", 0.7f }, { 14, "fxb", 8.0f }, { 14, "fxm", 3.0f }, { 14, "dec", 0.08f },
+    { 2, "met", 0.9f }, { 2, "o2p", 300.0f }, { 2, "ft", 1.0f }, { 2, "fc", 8000.0f }, { 2, "fxb", 10.0f }, { 2, "dec", 0.05f },
+    { 13, "vol", 0.7f }, { 13, "o1p", 520.0f }, { 13, "dec", 0.05f }, { 13, "fc", 4000.0f }, { 13, "rnp", 0.8f },
+    { 1, "nz", 1.0f }, { 1, "fxb", 10.0f }, { 1, "fxm", 2.0f }, { 1, "dec", 0.1f }, { 1, "nzd", 0.6f },
+    { -1, "rev_mix", 0.15f }, { -1, "dly_mix", 0.35f }, { -1, "dly_time", 0.45f }, { -1, "dly_fdb", 0.5f }, { -1, "comp_amt", 0.6f }
+};
+
+static const Ov ghostCreaksOv[] = {
+    { 0, "o1p", 40.0f }, { 0, "dec", 1.2f }, { 0, "vol", 0.7f }, { 0, "fc", 900.0f },
+    { 10, "vol", 0.7f }, { 10, "o1p", 350.0f }, { 10, "dec", 0.5f },
+    { 10, "lfot", 2.0f }, { 10, "lfor", 0.4f }, { 10, "lfod", 0.5f }, { 10, "rnp", 0.8f },
+    { 8, "met", 0.75f }, { 8, "nz", 0.5f }, { 8, "o2p", 200.0f }, { 8, "dec", 2.0f },
+    { 8, "lfot", 2.0f }, { 8, "lfor", 0.25f }, { 8, "lfod", 0.35f }, { 8, "fc", 3500.0f },
+    { 1, "nz", 0.7f }, { 1, "ncl", 0.75f }, { 1, "dec", 0.4f }, { 1, "nzd", 2.5f }, { 1, "o1l", 0.15f }, { 1, "vol", 0.5f },
+    { 12, "vol", 0.5f }, { 12, "ncl", 0.85f }, { 12, "dec", 1.5f }, { 12, "atk", 0.08f },
+    { -1, "rev_mix", 0.55f }, { -1, "rev_size", 0.95f }, { -1, "comp_amt", 0.35f }
+};
+
+static const Ov jumpScareOv[] = {
+    { 7, "vol", 1.0f }, { 7, "dec", 2.5f }, { 7, "met", 0.9f }, { 7, "nz", 0.9f }, { 7, "fc", 4000.0f },
+    { 15, "vol", 1.0f }, { 15, "o1p", 28.0f }, { 15, "dec", 1.5f }, { 15, "penv", 60.0f },
+    { 1, "nz", 1.0f }, { 1, "dec", 0.3f }, { 1, "nzd", 1.2f }, { 1, "fxd", 2.0f }, { 1, "clk", 0.5f }, { 1, "fc", 9000.0f },
+    { 0, "o1p", 45.0f }, { 0, "dec", 0.5f }, { 0, "penv", 150.0f }, { 0, "clk", 0.5f },
+    { 4, "o1p", 60.0f }, { 4, "dec", 1.0f }, { 4, "mbr", 0.6f },
+    { -1, "rev_mix", 0.3f }, { -1, "rev_size", 0.85f }, { -1, "comp_amt", 0.85f }
+};
+
+static const Ov dementiaOv[] = {
+    { 0, "o1w", 1.0f }, { 0, "o1p", 52.0f }, { 0, "dec", 0.35f }, { 0, "rnp", 1.8f }, { 0, "clk", 0.3f },
+    { 1, "o1w", 1.0f }, { 1, "o1p", 195.0f }, { 1, "nz", 0.85f }, { 1, "ncl", 0.7f }, { 1, "dec", 0.25f },
+    { 1, "nzd", 3.0f }, { 1, "rnp", 1.5f }, { 1, "fc", 4500.0f },
+    { 2, "met", 0.4f }, { 2, "o2p", 230.0f }, { 2, "ft", 1.0f }, { 2, "dec", 0.06f }, { 2, "rnp", 1.5f },
+    { 4, "o1w", 1.0f }, { 4, "o1p", 82.0f }, { 4, "dec", 0.5f }, { 4, "mbr", 0.45f }, { 4, "rnp", 2.0f },
+    { 5, "o1w", 1.0f }, { 5, "o1p", 120.0f }, { 5, "dec", 0.45f }, { 5, "mbr", 0.45f }, { 5, "rnp", 2.0f },
+    { 6, "o1w", 1.0f }, { 6, "o1p", 158.0f }, { 6, "dec", 0.4f }, { 6, "mbr", 0.45f }, { 6, "rnp", 2.0f },
+    { 14, "vol", 0.7f }, { 14, "o2p", 1100.0f }, { 14, "dec", 0.07f }, { 14, "rnp", 1.5f },
+    { 7, "dec", 1.6f }, { 7, "met", 0.65f }, { 7, "ncl", 0.4f }, { 7, "fc", 3800.0f },
+    { -1, "chor_mix", 0.35f }, { -1, "chor_rate", 0.4f }, { -1, "chor_depth", 0.6f },
+    { -1, "rev_mix", 0.45f }, { -1, "rev_size", 0.6f }, { -1, "comp_amt", 0.4f }
 };
 
 static const Ov* presetOv[] = { nullptr, lpKitOv, electroOv, lofiOv,
@@ -750,7 +860,9 @@ static const Ov* presetOv[] = { nullptr, lpKitOv, electroOv, lofiOv,
                                      ambientOv, cinemaOv, garageOv, discoOv,
                                      reggaeOv, edmOv, synthpopOv, worldOv,
                                      arenaRockOv, vintage70Ov, hardRockStageOv, grungeRoomOv,
-                                     bluesClubOv, motownOv, bossaOv, stonerOv };
+                                     bluesClubOv, motownOv, bossaOv, stonerOv,
+                                     horrorTensionOv, hauntedAtticOv, slasherOv, witchRitualOv,
+                                     factoryOv, ghostCreaksOv, jumpScareOv, dementiaOv };
 static const int presetOvCount[] = { 0,
                                      numElementsInArray(lpKitOv),
                                      numElementsInArray(electroOv),
@@ -787,18 +899,28 @@ static const int presetOvCount[] = { 0,
                                      numElementsInArray(bluesClubOv),
                                      numElementsInArray(motownOv),
                                      numElementsInArray(bossaOv),
-                                     numElementsInArray(stonerOv) };
+                                     numElementsInArray(stonerOv),
+                                     numElementsInArray(horrorTensionOv),
+                                     numElementsInArray(hauntedAtticOv),
+                                     numElementsInArray(slasherOv),
+                                     numElementsInArray(witchRitualOv),
+                                     numElementsInArray(factoryOv),
+                                     numElementsInArray(ghostCreaksOv),
+                                     numElementsInArray(jumpScareOv),
+                                     numElementsInArray(dementiaOv) };
 
 static const float presetDrive[] = { 1.3f, 1.4f, 1.2f, 1.8f, 1.1f, 1.3f, 1.6f, 1.4f,
                                       1.15f, 1.0f, 1.2f, 1.1f, 1.15f, 1.1f, 1.2f, 1.4f,
                                       1.6f, 1.25f, 1.4f, 1.2f, 1.8f, 1.1f, 1.3f, 1.35f,
                                       1.2f, 1.15f, 1.4f, 1.3f, 1.1f,
-                                      1.2f, 1.1f, 1.25f, 1.3f, 1.05f, 1.1f, 1.05f, 1.35f };
+                                      1.2f, 1.1f, 1.25f, 1.3f, 1.05f, 1.1f, 1.05f, 1.35f,
+                                      1.3f, 1.2f, 1.5f, 1.25f, 1.7f, 1.15f, 1.4f, 1.25f };
 static const float presetMaster[] = { 0.85f, 0.85f, 0.80f, 0.80f, 0.85f, 0.82f, 0.80f, 0.85f,
                                       0.85f, 0.80f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f, 0.85f,
                                       0.85f, 0.84f, 0.85f, 0.80f, 0.85f, 0.78f, 0.82f, 0.85f,
                                       0.84f, 0.82f, 0.85f, 0.83f, 0.85f,
-                                      0.85f, 0.85f, 0.85f, 0.84f, 0.82f, 0.84f, 0.82f, 0.84f };
+                                      0.85f, 0.85f, 0.85f, 0.84f, 0.82f, 0.84f, 0.82f, 0.84f,
+                                      0.82f, 0.82f, 0.85f, 0.84f, 0.82f, 0.80f, 0.85f, 0.82f };
 
 void LPDrumMachineAudioProcessor::applyFactoryPreset(int index)
 {
@@ -1047,6 +1169,8 @@ void LPDrumMachineAudioProcessor::processBlock(AudioBuffer<float>& buffer, MidiB
             const float clk = params[d][P_CLK]->load();
             const float met = params[d][P_MET]->load();
             const float nzd = params[d][P_NZD]->load();
+            const float ncl = params[d][P_NCL]->load();
+            const float mbr = params[d][P_MBR]->load();
 
             v.age += 1.0f / sr;
 
@@ -1144,17 +1268,47 @@ void LPDrumMachineAudioProcessor::processBlock(AudioBuffer<float>& buffer, MidiB
                 if (v.mphase >= 1.0f) v.mphase -= 1.0f;
             }
 
+            // обертоны мембраны: негармонические моды пластика (1.59/2.14/2.65)
+            if (mbr > 0.001f)
+            {
+                const float base = o1p * v.rndMul * pitchMul;
+
+                v.mb1 += (base * 1.593f + drop * 1.2f) / sr;
+                if (v.mb1 >= 1.0f) v.mb1 -= 1.0f;
+                v.mb2 += (base * 2.136f + drop * 1.4f) / sr;
+                if (v.mb2 >= 1.0f) v.mb2 -= 1.0f;
+                v.mb3 += (base * 2.653f + drop * 1.6f) / sr;
+                if (v.mb3 >= 1.0f) v.mb3 -= 1.0f;
+            }
+
             const float noise = random.nextFloat() * 2.0f - 1.0f;
             const float click = (v.age < 0.002f) ? noise * clk * 2.0f : 0.0f;
+
+            // цвет шума: 0 = белый, 1 = тёмный (однополюсный ФНЧ ~500 Гц)
+            float nzS = noise;
+            if (ncl > 0.001f)
+            {
+                const float nfc = 18000.0f * std::pow(0.028f, ncl);
+                const float a = std::exp(-twoPi * nfc / sr);
+                v.nzLp = nzS * (1.0f - a) + v.nzLp * a;
+                nzS = v.nzLp * 1.4f;
+            }
+
+            const float membrane = (mbr > 0.001f)
+                ? (std::sin(v.mb1 * twoPi) * 0.50f
+                    + std::sin(v.mb2 * twoPi) * 0.33f
+                    + std::sin(v.mb3 * twoPi) * 0.22f) * mbr * 0.6f
+                : 0.0f;
 
             // огибающие применяются до фильтра (фильтр линеен, тембр не меняется),
             // у шума своя огибающая nzd
             const float tone = (waveShape(v.o1phase, o1w) * o1l
                 + waveShape(v.o2phase, o2w) * o2l
+                + membrane
                 + ((met > 0.001f) ? metalCluster(v.mphase) * met : 0.0f)
                 + click) * v.ampEnv;
 
-            const float input = tone + noise * nz * v.nzEnv;
+            const float input = tone + nzS * nz * v.nzEnv;
 
             float cutoff = jlimit(20.0f, 18000.0f, fc + fenv * v.filtEnv);
             if (lfot == 1)

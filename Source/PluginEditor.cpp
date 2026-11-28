@@ -263,6 +263,8 @@ LPDrumMachineAudioProcessorEditor::LPDrumMachineAudioProcessorEditor(LPDrumMachi
     initSlider(metalKnob, metalLabel, "Metal");
     initSlider(noiseDecayKnob, noiseDecayLabel, "Nz Dec");
     initSlider(rndPitchKnob, rndPitchLabel, "Rnd P");
+    initSlider(nzColorKnob, nzColorLabel, "Nz Col");
+    initSlider(membraneKnob, membraneLabel, "Membr");
     initSlider(chorMix, chorMixLabel, "Ch Mix");
     initSlider(chorRate, chorRateLabel, "Ch Rate");
     initSlider(chorDepth, chorDepthLabel, "Ch Depth");
@@ -437,6 +439,8 @@ void LPDrumMachineAudioProcessorEditor::rebuildAttachments()
     sa(metalKnob, "met");
     sa(noiseDecayKnob, "nzd");
     sa(rndPitchKnob, "rnp");
+    sa(nzColorKnob, "ncl");
+    sa(membraneKnob, "mbr");
 
     comboAttachments.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(
         audioProcessor.apvts, LPDrumMachineAudioProcessor::voiceParamId(v, "o1w"), osc1WaveCombo));
@@ -605,7 +609,7 @@ void LPDrumMachineAudioProcessorEditor::resized()
 
     auto r0 = startCard(osc1Title, "OSC 1");
     comboRow1(r0, osc1WaveCombo);
-    knobRow(r0, 2, { { &osc1Pitch, &osc1PitchLabel }, { &osc1Level, &osc1LevelLabel } });
+    knobRow(r0, 3, { { &osc1Pitch, &osc1PitchLabel }, { &osc1Level, &osc1LevelLabel }, { &membraneKnob, &membraneLabel } });
 
     auto r1 = startCard(osc2Title, "OSC 2");
     comboRow1(r1, osc2WaveCombo);
@@ -642,7 +646,7 @@ void LPDrumMachineAudioProcessorEditor::resized()
     comboRow1(r7, chokeCombo);
 
     auto r8 = startCard(noiseTitle, "NOISE");
-    knobRow(r8, 3, { { &noiseLevel, &noiseLevelLabel }, { &clickKnob, &clickLabel }, { &noiseDecayKnob, &noiseDecayLabel } });
+    knobRow(r8, 4, { { &noiseLevel, &noiseLevelLabel }, { &clickKnob, &clickLabel }, { &noiseDecayKnob, &noiseDecayLabel }, { &nzColorKnob, &nzColorLabel } });
 
     auto r9 = startCard(masterFxTitle, "MASTER FX");
     knobRow(r9, 3, { { &chorMix, &chorMixLabel }, { &chorRate, &chorRateLabel }, { &chorDepth, &chorDepthLabel } });

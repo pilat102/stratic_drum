@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 (2026-11-28)
+- New per-voice parameters: Noise Color (white -> dark noise, one-pole
+  LP) and Membrane (inharmonic drumhead overtones 1.59/2.14/2.65 for
+  realistic tom/snare body)
+- Snares differentiated across kits: shell resonance via OSC2, dark/bright
+  noise, wire decay; toms retuned per kit with Membrane amount
+- 8 new horror presets: Horror Tension, Haunted Attic, Slasher Chase,
+  Witch Ritual, Abandoned Factory, Ghost Creaks, Jump Scare,
+  Dementia Parade (45 factory presets total)
+
 ## 1.2.0 (2026-11-28)
 - New per-voice parameters: Metal (808-style inharmonic cluster for
   cymbals/hats), Noise Decay (separate noise envelope — snare wires
