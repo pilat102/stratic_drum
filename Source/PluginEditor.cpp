@@ -141,7 +141,7 @@ LPDrumMachineAudioProcessorEditor::LPDrumMachineAudioProcessorEditor(LPDrumMachi
     copyButton.onClick = [this]
         {
             const int n = LPDrumMachineAudioProcessor::paramCount();
-            for (int p = 0; p < n && p < 32; ++p)
+            for (int p = 0; p < n; ++p)
             {
                 if (auto* param = audioProcessor.apvts.getParameter(
                     LPDrumMachineAudioProcessor::voiceParamId(selectedVoice, LPDrumMachineAudioProcessor::paramBaseAt(p))))
@@ -156,7 +156,7 @@ LPDrumMachineAudioProcessorEditor::LPDrumMachineAudioProcessorEditor(LPDrumMachi
         {
             if (!hasClipboard) return;
             const int n = LPDrumMachineAudioProcessor::paramCount();
-            for (int p = 0; p < n && p < 32; ++p)
+            for (int p = 0; p < n; ++p)
             {
                 if (auto* param = audioProcessor.apvts.getParameter(
                     LPDrumMachineAudioProcessor::voiceParamId(selectedVoice, LPDrumMachineAudioProcessor::paramBaseAt(p))))
@@ -170,7 +170,7 @@ LPDrumMachineAudioProcessorEditor::LPDrumMachineAudioProcessorEditor(LPDrumMachi
         {
             Random r;
             const int n = LPDrumMachineAudioProcessor::paramCount();
-            for (int p = 0; p < n && p < 32; ++p)
+            for (int p = 0; p < n; ++p)
             {
                 if (auto* param = audioProcessor.apvts.getParameter(
                     LPDrumMachineAudioProcessor::voiceParamId(selectedVoice, LPDrumMachineAudioProcessor::paramBaseAt(p))))
@@ -260,6 +260,9 @@ LPDrumMachineAudioProcessorEditor::LPDrumMachineAudioProcessorEditor(LPDrumMachi
     initSlider(smpRate, smpRateLabel, "Rate");
     initSlider(smpOffset, smpOffsetLabel, "Offset");
     initSlider(panSlider, panLabel, "Pan");
+    initSlider(metalKnob, metalLabel, "Metal");
+    initSlider(noiseDecayKnob, noiseDecayLabel, "Nz Dec");
+    initSlider(rndPitchKnob, rndPitchLabel, "Rnd P");
     initSlider(chorMix, chorMixLabel, "Ch Mix");
     initSlider(chorRate, chorRateLabel, "Ch Rate");
     initSlider(chorDepth, chorDepthLabel, "Ch Depth");
@@ -431,6 +434,9 @@ void LPDrumMachineAudioProcessorEditor::rebuildAttachments()
     sa(smpRate, "smpr");
     sa(smpOffset, "smpoff");
     sa(panSlider, "pan");
+    sa(metalKnob, "met");
+    sa(noiseDecayKnob, "nzd");
+    sa(rndPitchKnob, "rnp");
 
     comboAttachments.push_back(std::make_unique<AudioProcessorValueTreeState::ComboBoxAttachment>(
         audioProcessor.apvts, LPDrumMachineAudioProcessor::voiceParamId(v, "o1w"), osc1WaveCombo));
@@ -603,7 +609,7 @@ void LPDrumMachineAudioProcessorEditor::resized()
 
     auto r1 = startCard(osc2Title, "OSC 2");
     comboRow1(r1, osc2WaveCombo);
-    knobRow(r1, 2, { { &osc2Pitch, &osc2PitchLabel }, { &osc2Level, &osc2LevelLabel } });
+    knobRow(r1, 3, { { &osc2Pitch, &osc2PitchLabel }, { &osc2Level, &osc2LevelLabel }, { &metalKnob, &metalLabel } });
 
     auto r2 = startCard(filtTitle, "FILTER");
     comboRow1(r2, filtTypeCombo);
@@ -612,7 +618,7 @@ void LPDrumMachineAudioProcessorEditor::resized()
 
     auto r3 = startCard(envTitle, "ENVELOPES");
     knobRow(r3, 2, { { &ampAttack, &ampAttackLabel }, { &ampDecay, &ampDecayLabel } });
-    knobRow(r3, 2, { { &pitchEnvAmt, &pitchEnvLabel }, { &pitchDecay, &pitchDecayLabel } });
+    knobRow(r3, 3, { { &pitchEnvAmt, &pitchEnvLabel }, { &pitchDecay, &pitchDecayLabel }, { &rndPitchKnob, &rndPitchLabel } });
 
     auto r4 = startCard(lfoTitle, "LFO");
     comboRow2(r4, lfoShapeCombo, lfoTargetCombo);
@@ -636,7 +642,7 @@ void LPDrumMachineAudioProcessorEditor::resized()
     comboRow1(r7, chokeCombo);
 
     auto r8 = startCard(noiseTitle, "NOISE");
-    knobRow(r8, 2, { { &noiseLevel, &noiseLevelLabel }, { &clickKnob, &clickLabel } });
+    knobRow(r8, 3, { { &noiseLevel, &noiseLevelLabel }, { &clickKnob, &clickLabel }, { &noiseDecayKnob, &noiseDecayLabel } });
 
     auto r9 = startCard(masterFxTitle, "MASTER FX");
     knobRow(r9, 3, { { &chorMix, &chorMixLabel }, { &chorRate, &chorRateLabel }, { &chorDepth, &chorDepthLabel } });

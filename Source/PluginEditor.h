@@ -40,7 +40,7 @@ private:
 
     // Copy / paste / random
     TextButton copyButton, pasteButton, randButton;
-    float clipboard[32];
+    float clipboard[35];
     bool hasClipboard = false;
 
     // Synth panel of selected voice
@@ -55,6 +55,7 @@ private:
     Slider lfoRate, lfoDepth, fxDrive, fxBits, fxDecim;
     Slider smpLevel, smpRate, smpOffset;
     Slider panSlider;
+    Slider metalKnob, noiseDecayKnob, rndPitchKnob;
 
     Label osc1PitchLabel, osc1LevelLabel, osc2PitchLabel, osc2LevelLabel, noiseLevelLabel, clickLabel;
     Label filtCutoffLabel, filtResLabel, filtEnvLabel, filtDecayLabel;
@@ -62,6 +63,7 @@ private:
     Label lfoRateLabel, lfoDepthLabel, fxDriveLabel, fxBitsLabel, fxDecimLabel;
     Label smpLevelLabel, smpRateLabel, smpOffsetLabel, sampleInfoLabel;
     Label smpRevLabel, smpLoopLabel, panLabel, chokeLabel;
+    Label metalLabel, noiseDecayLabel, rndPitchLabel;
 
     // Master FX (global)
     Slider chorMix, chorRate, chorDepth, dlyMix, dlyTime, dlyFdb, revMix, revSize, compAmt;
