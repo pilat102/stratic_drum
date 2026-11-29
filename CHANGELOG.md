@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.1 (2026-11-29)
+- Kit recipes rewritten for real per-kit character: filter envelope
+  (bright beater/snap vs muffled thud), snare shell resonance, attack
+  times, kick waveform, per-kit cymbal pitch (dark 180-200 Hz vintage
+  vs bright 340-360 Hz modern) with matching HP cutoffs
+- Vintage 70s: damped dark kit; Hard Rock: clicky kick + ping snare;
+  Stoner: wooden tri-wave kick, trashy dark cymbals; Metal: clicky
+  short kick, ringing snare; Jazz: brush-style noise snare
+
 ## 1.3.0 (2026-11-28)
 - New per-voice parameters: Noise Color (white -> dark noise, one-pole
   LP) and Membrane (inharmonic drumhead overtones 1.59/2.14/2.65 for
